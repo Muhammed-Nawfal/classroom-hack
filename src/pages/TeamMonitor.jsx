@@ -1,0 +1,289 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation, useParams } from 'react-router-dom'
+import { supabase } from '../supabase'
+import Editor from "@monaco-editor/react";
+
+const TEAMS = {
+  1: { name: 'Team Blue', gradient: 'linear-gradient(130deg, #2563eb, #06b6d4)' },
+  2: { name: 'Team Green', gradient: 'linear-gradient(130deg, #16a34a, #06b6d4)' },
+  3: { name: 'Team Amber', gradient: 'linear-gradient(130deg, #f59e0b, #fb7185)' },
+  4: { name: 'Team Coral', gradient: 'linear-gradient(130deg, #e11d48, #8b5cf6)' },
+}
+
+export default function TeamMonitor() {
+  const { id } = useParams()
+  const location = useLocation()
+  const teamId = Number(id)
+  const team = TEAMS[teamId]
+  const isFullPreview = location.pathname.endsWith('/full')
+
+  const [code, setCode] = useState('')
+  const [leftPaneWidth, setLeftPaneWidth] = useState(50)
+  const [resizing, setResizing] = useState(false)
+
+  useEffect(() => {
+    let mounted = true
+
+    async function fetchCode() {
+      const { data } = await supabase.from('team_code').select('code').eq('id', teamId).single()
+      if (mounted) setCode(data?.code || '')
+    }
+
+    if (team) fetchCode()
+
+    const sub = supabase
+      .channel(`team-monitor-${teamId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'team_code', filter: `id=eq.${teamId}` }, payload => {
+        setCode(payload.new?.code || '')
+      })
+      .subscribe()
+
+    return () => {
+      mounted = false
+      supabase.removeChannel(sub)
+    }
+  }, [teamId, team])
+
+  useEffect(() => {
+    if (!resizing) return undefined
+
+    function onMove(e) {
+      const nextWidth = (e.clientX / window.innerWidth) * 100
+      if (nextWidth >= 20 && nextWidth <= 80) {
+        setLeftPaneWidth(nextWidth)
+      }
+    }
+
+    function onUp() {
+      setResizing(false)
+    }
+
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+    return () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+  }, [resizing])
+
+  const previewHtml = useMemo(() => code || '<h1 style="font-family:sans-serif;padding:2rem;">No code yet</h1>', [code])
+
+  function openFullscreenPreview() {
+    window.open(`/monitor/${teamId}/full`, '_blank', 'noopener,noreferrer')
+  }
+
+  if (!team) {
+    return (
+      <div className="game-bg">
+        <div className="content-layer" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: '#f8fafc' }}>
+          Team not found.
+        </div>
+      </div>
+    )
+  }
+
+  if (isFullPreview) {
+    const toolbarHeight = 64
+  
+    return (
+      <div
+        style={{
+          width: '100vw',
+          height: '100vh',
+          background: '#0a0a1a',
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            position: 'fixed',
+            top: '12px',
+            left: '12px',
+            right: '12px',
+            zIndex: 10,
+            height: `${toolbarHeight - 24}px`,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '8px',
+          }}
+        >
+          <div
+            className="glass-panel"
+            style={{
+              padding: '0.45rem 0.75rem',
+              background: team.gradient,
+            }}
+          >
+            <h1 style={{ margin: 0, fontSize: '14px', color: '#fff' }}>
+              {team.name} - Full Screen Preview
+            </h1>
+          </div>
+  
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              onClick={() =>
+                window.open(`/monitor/${teamId}`, '_blank', 'noopener,noreferrer')
+              }
+              className="btn-muted"
+              style={{ background: 'rgba(15,23,42,0.72)' }}
+            >
+              Open Split View
+            </button>
+  
+            <button
+              onClick={() => window.close()}
+              className="btn-muted"
+              style={{ background: 'rgba(15,23,42,0.72)' }}
+            >
+              Close Tab
+            </button>
+          </div>
+        </div>
+  
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            paddingTop: `${toolbarHeight}px`,
+            boxSizing: 'border-box',
+          }}
+        >
+          <iframe
+            srcDoc={previewHtml}
+            title={`${team.name} Full Preview`}
+            sandbox="allow-scripts"
+            style={{
+              width: '100%',
+              height: '100%',
+              border: 'none',
+              display: 'block',
+              background: '#fff',
+            }}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className="game-bg"
+      style={{ height: "100vh", overflow: "hidden" }}
+    >
+      <div
+        className="content-layer"
+        style={{
+          height: "100%",
+          padding: "1rem",
+          display: "flex",
+          flexDirection: "column",
+          gap: "0.8rem",
+          boxSizing: "border-box",
+        }}
+      >
+        {/* HEADER */}
+        <div
+          className="glass-panel"
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: "0.8rem 1rem",
+            background: team.gradient,
+            flexShrink: 0,
+          }}
+        >
+          <h1 style={{ margin: 0, fontSize: "18px", color: "#fff" }}>
+            {team.name} Monitor
+          </h1>
+
+          <button
+            onClick={openFullscreenPreview}
+            className="btn-muted"
+            style={{
+              background: "rgba(255,255,255,0.2)",
+              borderColor: "rgba(255,255,255,0.35)",
+            }}
+          >
+            Open Full Screen Preview
+          </button>
+        </div>
+
+        {/* MAIN SPLIT */}
+        <div
+          className="glass-panel"
+          style={{
+            flex: 1,
+            minHeight: 0,
+            display: "flex",
+            overflow: "hidden",
+          }}
+        >
+          {/* LEFT: CODE (Monaco Read-Only) */}
+          <div
+            style={{
+              width: `${leftPaneWidth}%`,
+              minWidth: 0,
+              background: "#0f172a",
+              borderRight: "1px solid rgba(148,163,184,0.28)",
+            }}
+          >
+            <Editor
+              height="100%"
+              defaultLanguage="html"
+              value={code || "<!-- No code yet -->"}
+              theme="vs-dark"
+              options={{
+                readOnly: true,
+                minimap: { enabled: false },
+                fontSize: 14,
+                wordWrap: "on",
+                scrollBeyondLastLine: false,
+                lineNumbers: "on",
+                folding: true,
+              }}
+            />
+          </div>
+
+          {/* RESIZER */}
+          <div
+            onMouseDown={() => setResizing(true)}
+            style={{
+              width: "10px",
+              cursor: "col-resize",
+              background:
+                "linear-gradient(180deg, rgba(99,102,241,0.55), rgba(6,182,212,0.55))",
+              boxShadow: "0 0 16px rgba(99,102,241,0.35)",
+              flexShrink: 0,
+            }}
+          />
+
+          {/* RIGHT: PREVIEW */}
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              background: "#f8fafc",
+              overflow: "hidden",
+            }}
+          >
+            <iframe
+              srcDoc={previewHtml}
+              title={`${team.name} Live Preview`}
+              sandbox="allow-scripts"
+              style={{
+                width: "100%",
+                height: "100%",
+                border: "none",
+                display: "block",
+                background: "#fff",
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
