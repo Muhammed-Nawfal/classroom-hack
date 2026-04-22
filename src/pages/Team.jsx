@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import Editor from '@monaco-editor/react'
 import { supabase } from '../supabase'
+import HtmlImageUploadTool from '../components/HtmlImageUploadTool'
 
 const TEAMS = {
   1: { name: 'Team Blue', color: '#2563eb', gradient: 'linear-gradient(120deg, #2563eb, #06b6d4)' },
@@ -198,6 +199,8 @@ export default function Team() {
             >
               ↓ Starter template
             </button>
+
+            <HtmlImageUploadTool prefix={`team-${teamId}`} title="Uploaded images" />
 
             {templates.length > 0 && (
               <div style={{ marginTop: '4px' }}>

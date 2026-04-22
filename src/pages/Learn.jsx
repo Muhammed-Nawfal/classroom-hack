@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
+import HtmlImageUploadTool from '../components/HtmlImageUploadTool'
 
 export default function Learn() {
   const [templates, setTemplates] = useState([])
@@ -137,6 +138,9 @@ export default function Learn() {
             <button onClick={() => copyText('playground', practiceCode)} className="btn-gradient" style={{ fontSize: '12px', padding: '6px 12px' }}>
               {copiedKey === 'playground' ? 'Copied!' : 'Copy code'}
             </button>
+          </div>
+          <div style={{ marginBottom: '12px' }}>
+            <HtmlImageUploadTool prefix="learn-practice" title="Uploaded images" />
           </div>
           <div style={{ display: 'flex', gap: '2rem', minHeight: '500px' }}>
             <textarea

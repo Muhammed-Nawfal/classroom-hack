@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Editor from '@monaco-editor/react'
 import { supabase } from '../supabase'
+import HtmlImageUploadTool from '../components/HtmlImageUploadTool'
 
 const STARTER = `<!DOCTYPE html>
 <html>
@@ -60,6 +61,12 @@ export default function TeacherDemo() {
           <button onClick={pushToStudents} className="btn-gradient" style={pushed ? { background: 'linear-gradient(120deg, #16a34a, #06b6d4)' } : undefined}>
             {pushed ? '✓ Pushed!' : 'Push to students'}
           </button>
+        </div>
+      </div>
+
+      <div style={{ padding: '0 1rem 1rem', marginTop: '0.75rem' }}>
+        <div className="glass-panel" style={{ padding: '0.9rem 1rem' }}>
+          <HtmlImageUploadTool prefix="teacher-demo" title="Uploaded images" />
         </div>
       </div>
 
