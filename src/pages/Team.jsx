@@ -3,6 +3,7 @@ import { useLocation, useParams } from 'react-router-dom'
 import Editor from '@monaco-editor/react'
 import { supabase } from '../supabase'
 import HtmlImageUploadTool from '../components/HtmlImageUploadTool'
+import { useAuth } from '../auth/useAuth'
 
 const TEAMS = {
   1: { name: 'Team Blue', color: '#2563eb', gradient: 'linear-gradient(120deg, #2563eb, #06b6d4)' },
@@ -45,6 +46,7 @@ const STARTER = `<!DOCTYPE html>
 export default function Team() {
   const { id } = useParams()
   const location = useLocation()
+  const { user } = useAuth()
   const teamId = parseInt(id)
   const team = TEAMS[teamId]
   const previewOnly = new URLSearchParams(location.search).get('view') === 'preview'
@@ -55,13 +57,34 @@ export default function Team() {
   const [saved, setSaved] = useState(true)
   const [leftPaneWidth, setLeftPaneWidth] = useState(50)
   const [resizing, setResizing] = useState(false)
+  const [lock, setLock] = useState({
+    locked_by: null,
+    locked_by_name: null,
+    lock_acquired_at: null,
+    lock_heartbeat_at: null,
+    lock_expires_at: null,
+  })
+  const [editingEnabled, setEditingEnabled] = useState(false)
+  const [lockBusy, setLockBusy] = useState(false)
+  const [lockError, setLockError] = useState('')
   const saveTimer = useRef(null)
   const splitContainerRef = useRef(null)
   const previewIframeRef = useRef(null)
 
   const loadCode = useCallback(async () => {
-    const { data } = await supabase.from('team_code').select('code').eq('id', teamId).single()
+    const { data } = await supabase
+      .from('team_code')
+      .select('code, lock_user_id, lock_username, lock_acquired_at, lock_heartbeat_at, lock_expires_at')
+      .eq('id', teamId)
+      .single()
     if (data?.code) setCode(data.code)
+    setLock({
+      locked_by: data?.lock_user_id ?? null,
+      locked_by_name: data?.lock_username ?? null,
+      lock_acquired_at: data?.lock_acquired_at ?? null,
+      lock_heartbeat_at: data?.lock_heartbeat_at ?? null,
+      lock_expires_at: data?.lock_expires_at ?? null,
+    })
   }, [teamId])
 
   const fetchTemplates = useCallback(async () => {
@@ -82,13 +105,36 @@ export default function Team() {
       })
       .subscribe()
 
+    const teamSub = supabase
+      .channel(`team-code-${teamId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'team_code', filter: `id=eq.${teamId}` }, payload => {
+        const next = payload.new
+
+        setLock({
+          locked_by: next?.lock_user_id ?? null,
+          locked_by_name: next?.lock_username ?? null,
+          lock_acquired_at: next?.lock_acquired_at ?? null,
+          lock_heartbeat_at: next?.lock_heartbeat_at ?? null,
+          lock_expires_at: next?.lock_expires_at ?? null,
+        })
+
+        // If you don't hold the lock, always follow latest code updates.
+        // If you do hold the lock, avoid clobbering local unsaved edits.
+        if (!editingEnabled && typeof next?.code === 'string') {
+          setCode(next.code)
+        }
+      })
+      .subscribe()
+
     return () => {
       window.clearTimeout(initialLoadTimer)
       supabase.removeChannel(templateSub)
+      supabase.removeChannel(teamSub)
     }
-  }, [fetchTemplates, loadCode])
+  }, [fetchTemplates, loadCode, teamId, editingEnabled])
 
   function handleCodeChange(val) {
+    if (!editingEnabled) return
     setCode(val || '')
     setSaved(false)
     clearTimeout(saveTimer.current)
@@ -151,6 +197,131 @@ export default function Team() {
     doc.close()
   }, [code])
 
+  const lockActive = (() => {
+    if (!lock?.lock_expires_at) return false
+    const exp = new Date(lock.lock_expires_at).getTime()
+    if (Number.isNaN(exp)) return false
+    return exp > Date.now()
+  })()
+
+  const currentUserId = user?.id ?? null
+  const holdsLock = lockActive && currentUserId != null && lock?.locked_by === currentUserId
+  const someoneElseHoldsLock = lockActive && lock?.locked_by != null && lock?.locked_by !== currentUserId
+
+  const canEdit = !previewOnly && holdsLock && editingEnabled
+
+  async function refreshLockState() {
+    const { data } = await supabase
+      .from('team_code')
+      .select('lock_user_id, lock_username, lock_acquired_at, lock_heartbeat_at, lock_expires_at')
+      .eq('id', teamId)
+      .single()
+
+    setLock({
+      locked_by: data?.lock_user_id ?? null,
+      locked_by_name: data?.lock_username ?? null,
+      lock_acquired_at: data?.lock_acquired_at ?? null,
+      lock_heartbeat_at: data?.lock_heartbeat_at ?? null,
+      lock_expires_at: data?.lock_expires_at ?? null,
+    })
+  }
+
+  async function startEditing() {
+    if (!currentUserId || !user?.username) return
+    setLockError('')
+    setLockBusy(true)
+    try {
+      const { data, error } = await supabase.rpc('acquire_team_lock', {
+        p_team_id: teamId,
+        p_user_id: currentUserId,
+        p_username: user.username,
+        p_ttl_seconds: 45,
+      })
+      if (error) throw error
+
+      const row = Array.isArray(data) ? data[0] : data
+      if (!row?.success) {
+        setEditingEnabled(false)
+        await refreshLockState()
+        return
+      }
+
+      setLock({
+        locked_by: row.lock_user_id ?? null,
+        locked_by_name: row.lock_username ?? null,
+        lock_acquired_at: row.lock_acquired_at ?? null,
+        lock_heartbeat_at: row.lock_heartbeat_at ?? null,
+        lock_expires_at: row.lock_expires_at ?? null,
+      })
+      setEditingEnabled(true)
+    } catch (e) {
+      setLockError(e?.message || 'Could not acquire the edit lock.')
+      setEditingEnabled(false)
+      await refreshLockState()
+    } finally {
+      setLockBusy(false)
+    }
+  }
+
+  async function stopEditing() {
+    if (!currentUserId) return
+    setLockError('')
+    setLockBusy(true)
+    try {
+      const { error } = await supabase.rpc('release_team_lock', {
+        p_team_id: teamId,
+        p_user_id: currentUserId,
+      })
+      if (error) throw error
+      setEditingEnabled(false)
+      await refreshLockState()
+    } catch (e) {
+      setLockError(e?.message || 'Could not release the edit lock.')
+    } finally {
+      setLockBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!holdsLock || !editingEnabled) return undefined
+
+    let cancelled = false
+
+    async function heartbeat() {
+      if (cancelled) return
+      if (document.hidden) return
+      const { error } = await supabase.rpc('heartbeat_team_lock', {
+        p_team_id: teamId,
+        p_user_id: currentUserId,
+        p_ttl_seconds: 45,
+      })
+      if (error) {
+        setEditingEnabled(false)
+        await refreshLockState()
+      }
+    }
+
+    const t = window.setInterval(heartbeat, 15000)
+    heartbeat()
+
+    function onVisibility() {
+      // If the tab becomes inactive, stop extending the lock and let it expire naturally.
+      if (document.hidden) setEditingEnabled(false)
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      cancelled = true
+      window.clearInterval(t)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [holdsLock, editingEnabled, teamId, currentUserId])
+
+  useEffect(() => {
+    // If you lose the lock, force read-only mode.
+    if (!holdsLock) setEditingEnabled(false)
+  }, [holdsLock])
+
   if (!team) return <div className="game-bg content-layer" style={{ padding: '2rem' }}>Team not found</div>
 
   return (
@@ -163,6 +334,68 @@ export default function Team() {
           <p style={{ margin: 0, color: 'rgba(255,255,255,0.8)', fontSize: '12px' }}>
             Hackathon workspace · {saved ? '✓ Saved' : 'Saving...'}
           </p>
+          {!previewOnly && (
+            <div style={{ marginTop: 6, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 800,
+                  color: 'rgba(255,255,255,0.92)',
+                  background: 'rgba(15,23,42,0.22)',
+                  border: '1px solid rgba(255,255,255,0.25)',
+                  borderRadius: 999,
+                  padding: '6px 10px',
+                }}
+              >
+                {lockActive
+                  ? someoneElseHoldsLock
+                    ? `Currently being edited by ${lock.locked_by_name || 'another student'}`
+                    : holdsLock
+                      ? `You hold the edit lock${editingEnabled ? ' (editing)' : ' (viewing)'}`
+                      : 'Edit lock active'
+                  : 'No one is editing'}
+              </span>
+
+              {!lockActive && (
+                <button
+                  onClick={startEditing}
+                  className="btn-muted"
+                  disabled={lockBusy}
+                  style={{ background: 'rgba(255,255,255,0.2)', borderColor: 'rgba(255,255,255,0.45)' }}
+                >
+                  Start Editing
+                </button>
+              )}
+
+              {holdsLock && !editingEnabled && (
+                <button
+                  onClick={() => setEditingEnabled(true)}
+                  className="btn-muted"
+                  disabled={lockBusy}
+                  style={{ background: 'rgba(255,255,255,0.2)', borderColor: 'rgba(255,255,255,0.45)' }}
+                >
+                  Resume Editing
+                </button>
+              )}
+
+              {holdsLock && editingEnabled && (
+                <button
+                  onClick={stopEditing}
+                  className="btn-muted"
+                  disabled={lockBusy}
+                  style={{ background: 'rgba(255,255,255,0.2)', borderColor: 'rgba(255,255,255,0.45)' }}
+                >
+                  Stop Editing
+                </button>
+              )}
+
+              {lockError ? (
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(254,202,202,0.95)' }}>
+                  {lockError}
+                </span>
+              ) : null}
+            </div>
+          )}
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
           {!previewOnly && (
@@ -263,7 +496,14 @@ export default function Team() {
                 value={code}
                 onChange={handleCodeChange}
                 theme="vs-dark"
-                options={{ fontSize: 14, minimap: { enabled: false }, wordWrap: 'on', scrollBeyondLastLine: false }}
+                options={{
+                  fontSize: 14,
+                  minimap: { enabled: false },
+                  wordWrap: 'on',
+                  scrollBeyondLastLine: false,
+                  readOnly: !canEdit,
+                  domReadOnly: !canEdit,
+                }}
               />
             </div>
           )}
