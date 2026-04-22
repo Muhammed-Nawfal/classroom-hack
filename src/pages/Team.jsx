@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import Editor from '@monaco-editor/react'
 import { supabase } from '../supabase'
@@ -56,6 +56,7 @@ export default function Team() {
   const [resizing, setResizing] = useState(false)
   const saveTimer = useRef(null)
   const splitContainerRef = useRef(null)
+  const previewIframeRef = useRef(null)
 
   const loadCode = useCallback(async () => {
     const { data } = await supabase.from('team_code').select('code').eq('id', teamId).single()
@@ -136,6 +137,18 @@ export default function Team() {
       document.body.style.userSelect = ''
     }
   }, [resizing])
+
+  useEffect(() => {
+    const iframe = previewIframeRef.current
+    if (!iframe) return
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document
+    if (!doc) return
+
+    doc.open()
+    doc.write(code || '')
+    doc.close()
+  }, [code])
 
   if (!team) return <div className="game-bg content-layer" style={{ padding: '2rem' }}>Team not found</div>
 
@@ -277,9 +290,9 @@ export default function Team() {
               }}
             >
               <iframe
-                srcDoc={code}
+                ref={previewIframeRef}
                 style={{ width: '100%', height: '100%', border: 'none', pointerEvents: resizing ? 'none' : 'auto' }}
-                sandbox="allow-scripts"
+                sandbox="allow-scripts allow-same-origin"
                 title="Live preview"
               />
             </div>

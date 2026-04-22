@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Editor from '@monaco-editor/react'
 import { supabase } from '../supabase'
 
@@ -20,6 +20,19 @@ const STARTER = `<!DOCTYPE html>
 export default function TeacherDemo() {
   const [code, setCode] = useState(STARTER)
   const [pushed, setPushed] = useState(false)
+  const previewIframeRef = useRef(null)
+
+  useEffect(() => {
+    const iframe = previewIframeRef.current
+    if (!iframe) return
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document
+    if (!doc) return
+
+    doc.open()
+    doc.write(code || '')
+    doc.close()
+  }, [code])
 
   async function pushToStudents() {
     await supabase.from('phase_control').update({ demo_code: code, demo_pushed: true }).eq('id', 1)
@@ -67,9 +80,9 @@ export default function TeacherDemo() {
         {/* Live preview */}
         <div className="glass-panel" style={{ flex: 1, background: '#f8fafc', borderTopLeftRadius: 0, borderBottomLeftRadius: 0, overflow: 'hidden' }}>
           <iframe
-            srcDoc={code}
+            ref={previewIframeRef}
             style={{ width: '100%', height: '100%', border: 'none' }}
-            sandbox="allow-scripts"
+            sandbox="allow-scripts allow-same-origin"
             title="Live preview"
           />
         </div>

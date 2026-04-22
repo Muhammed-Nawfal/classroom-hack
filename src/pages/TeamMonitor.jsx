@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import Editor from "@monaco-editor/react";
@@ -20,6 +20,8 @@ export default function TeamMonitor() {
   const [code, setCode] = useState('')
   const [leftPaneWidth, setLeftPaneWidth] = useState(50)
   const [resizing, setResizing] = useState(false)
+  const fullPreviewIframeRef = useRef(null)
+  const splitPreviewIframeRef = useRef(null)
 
   useEffect(() => {
     let mounted = true
@@ -67,6 +69,18 @@ export default function TeamMonitor() {
   }, [resizing])
 
   const previewHtml = useMemo(() => code || '<h1 style="font-family:sans-serif;padding:2rem;">No code yet</h1>', [code])
+
+  useEffect(() => {
+    const iframe = isFullPreview ? fullPreviewIframeRef.current : splitPreviewIframeRef.current
+    if (!iframe) return
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document
+    if (!doc) return
+
+    doc.open()
+    doc.write(previewHtml || '')
+    doc.close()
+  }, [isFullPreview, previewHtml])
 
   function openFullscreenPreview() {
     window.open(`/monitor/${teamId}/full`, '_blank', 'noopener,noreferrer')
@@ -150,9 +164,9 @@ export default function TeamMonitor() {
           }}
         >
           <iframe
-            srcDoc={previewHtml}
+            ref={fullPreviewIframeRef}
             title={`${team.name} Full Preview`}
-            sandbox="allow-scripts"
+            sandbox="allow-scripts allow-same-origin"
             style={{
               width: '100%',
               height: '100%',
@@ -270,9 +284,9 @@ export default function TeamMonitor() {
             }}
           >
             <iframe
-              srcDoc={previewHtml}
+              ref={splitPreviewIframeRef}
               title={`${team.name} Live Preview`}
-              sandbox="allow-scripts"
+              sandbox="allow-scripts allow-same-origin"
               style={{
                 width: "100%",
                 height: "100%",

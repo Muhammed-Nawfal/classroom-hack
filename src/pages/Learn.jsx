@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 
 export default function Learn() {
@@ -20,6 +20,7 @@ export default function Learn() {
   <p>Write your HTML here and watch it update live.</p>
 </body>
 </html>`)
+  const practiceIframeRef = useRef(null)
 
   const fetchTemplates = useCallback(async () => {
     const { data } = await supabase.from('templates').select('*').eq('is_live', true).order('created_at')
@@ -61,6 +62,18 @@ export default function Learn() {
       supabase.removeChannel(demoSub)
     }
   }, [fetchTemplates, fetchDemo])
+
+  useEffect(() => {
+    const iframe = practiceIframeRef.current
+    if (!iframe) return
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document
+    if (!doc) return
+
+    doc.open()
+    doc.write(practiceCode || '')
+    doc.close()
+  }, [practiceCode])
 
   async function copyText(key, text) {
     if (!text) return
@@ -108,7 +121,7 @@ export default function Learn() {
               <iframe
                 srcDoc={demoCode}
                 style={{ flex: 1, border: '1px solid rgba(148,163,184,0.3)', borderRadius: '10px', background: '#f8fafc' }}
-                sandbox="allow-scripts"
+                sandbox="allow-scripts allow-same-origin"
                 title="Demo preview"
               />
             </div>
@@ -143,9 +156,9 @@ export default function Learn() {
               }}
             />
             <iframe
-              srcDoc={practiceCode}
+              ref={practiceIframeRef}
               style={{ flex: 1, border: '1px solid rgba(148,163,184,0.3)', borderRadius: '10px', background: '#f8fafc' }}
-              sandbox="allow-scripts"
+              sandbox="allow-scripts allow-same-origin"
               title="Practice preview"
             />
           </div>
