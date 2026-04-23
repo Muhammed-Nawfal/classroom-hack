@@ -4,16 +4,16 @@ import { supabase } from '../supabase'
 import Editor from "@monaco-editor/react";
 
 const TEAMS = {
-  1: { name: 'Team Sigma', gradient: 'linear-gradient(130deg, #2563eb, #06b6d4)' },
-  2: { name: 'Team Glitch', gradient: 'linear-gradient(130deg, #16a34a, #06b6d4)' },
-  3: { name: 'Team Goated', gradient: 'linear-gradient(130deg, #f59e0b, #fb7185)' },
-  4: { name: 'Team Void', gradient: 'linear-gradient(130deg, #e11d48, #8b5cf6)' },
-  5: { name: 'Team Rizzler', gradient: 'linear-gradient(130deg, #7c3aed, #c084fc)' },
-  6: { name: 'Team Chaos', gradient: 'linear-gradient(130deg, #dc2626, #fb7185)' },
-  7: { name: 'Team Shadow', gradient: 'linear-gradient(130deg, #334155, #64748b)' },
-  8: { name: 'Team Stealth', gradient: 'linear-gradient(130deg, #0f766e, #14b8a6)' },
-  9: { name: 'Team Flux', gradient: 'linear-gradient(130deg, #9333ea, #06b6d4)' },
-  10: { name: 'Team Static', gradient: 'linear-gradient(130deg, #0891b2, #60a5fa)' },
+  1: { name: 'Blue', color: '#2563eb', gradient: 'linear-gradient(120deg, #2563eb, #06b6d4)' },
+  2: { name: 'Green', color: '#16a34a', gradient: 'linear-gradient(120deg, #16a34a, #06b6d4)' },
+  3: { name: 'Amber', color: '#d97706', gradient: 'linear-gradient(120deg, #f59e0b, #fb7185)' },
+  4: { name: 'Coral', color: '#e11d48', gradient: 'linear-gradient(120deg, #e11d48, #8b5cf6)' },
+  5: { name: 'Purple', color: '#7c3aed', gradient: 'linear-gradient(120deg, #7c3aed, #c084fc)' },
+  6: { name: 'Red', color: '#dc2626', gradient: 'linear-gradient(120deg, #dc2626, #fb7185)' },
+  7: { name: 'Slate', color: '#334155', gradient: 'linear-gradient(120deg, #334155, #64748b)' },
+  8: { name: 'Teal', color: '#0f766e', gradient: 'linear-gradient(120deg, #0f766e, #14b8a6)' },
+  9: { name: 'Violet', color: '#9333ea', gradient: 'linear-gradient(120deg, #9333ea, #06b6d4)' },
+  10: { name: 'Sky', color: '#0891b2', gradient: 'linear-gradient(120deg, #0891b2, #60a5fa)' },
 }
 
 export default function TeamMonitor() {
