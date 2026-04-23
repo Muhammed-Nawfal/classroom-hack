@@ -1,29 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import HtmlImageUploadTool from '../components/HtmlImageUploadTool'
+import { buildPreviewDocument } from '../utils/htmlCssProject'
 
-export default function Learn() {
-  const [templates, setTemplates] = useState([])
-  const [demoCode, setDemoCode] = useState('')
-  const [demoPushed, setDemoPushed] = useState(false)
-  const [copiedKey, setCopiedKey] = useState('')
-  const [activeTab, setActiveTab] = useState('demo')
-  const [selectedTemplateId, setSelectedTemplateId] = useState(null)
-  const [practiceCode, setPracticeCode] = useState(`<!DOCTYPE html>
+const STARTER_HTML = `<!DOCTYPE html>
 <html>
 <head>
   <title>My Practice</title>
-  <style>
-    body { font-family: Arial, sans-serif; padding: 2rem; background: #f8fafc; }
-    h1 { color: #6366f1; }
-  </style>
 </head>
 <body>
   <h1>Hello coder!</h1>
   <p>Write your HTML here and watch it update live.</p>
 </body>
-</html>`)
+</html>`
+
+const STARTER_CSS = `body { font-family: Arial, sans-serif; padding: 2rem; background: #f8fafc; }
+h1 { color: #6366f1; }`
+
+export default function Learn() {
+  const [templates, setTemplates] = useState([])
+  const [demoHtml, setDemoHtml] = useState('')
+  const [demoCss, setDemoCss] = useState('')
+  const [demoPushed, setDemoPushed] = useState(false)
+  const [copiedKey, setCopiedKey] = useState('')
+  const [activeTab, setActiveTab] = useState('demo')
+  const [selectedTemplateId, setSelectedTemplateId] = useState(null)
+  const [demoCodeTab, setDemoCodeTab] = useState('html')
+  const [practiceEditorTab, setPracticeEditorTab] = useState('html')
+  const [templateCodeTab, setTemplateCodeTab] = useState('html')
+  const [practiceHtml, setPracticeHtml] = useState(STARTER_HTML)
+  const [practiceCss, setPracticeCss] = useState(STARTER_CSS)
+
   const practiceIframeRef = useRef(null)
+  const htmlFileInputRef = useRef(null)
+  const cssFileInputRef = useRef(null)
 
   const fetchTemplates = useCallback(async () => {
     const { data } = await supabase.from('templates').select('*').eq('is_live', true).order('created_at')
@@ -33,7 +43,8 @@ export default function Learn() {
   const fetchDemo = useCallback(async () => {
     const { data } = await supabase.from('phase_control').select('*').eq('id', 1).single()
     if (data) {
-      setDemoCode(data.demo_code || '')
+      setDemoHtml(data.demo_html || data.demo_code || '')
+      setDemoCss(data.demo_css || '')
       setDemoPushed(data.demo_pushed || false)
     }
   }, [])
@@ -54,7 +65,8 @@ export default function Learn() {
     const demoSub = supabase
       .channel('phase-control')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'phase_control' }, payload => {
-        setDemoCode(payload.new.demo_code || '')
+        setDemoHtml(payload.new.demo_html || payload.new.demo_code || '')
+        setDemoCss(payload.new.demo_css || '')
         setDemoPushed(payload.new.demo_pushed || false)
       })
       .subscribe()
@@ -74,9 +86,9 @@ export default function Learn() {
     if (!doc) return
 
     doc.open()
-    doc.write(practiceCode || '')
+    doc.write(buildPreviewDocument(practiceHtml, practiceCss))
     doc.close()
-  }, [practiceCode])
+  }, [practiceHtml, practiceCss])
 
   useEffect(() => {
     if (templates.length > 0 && !selectedTemplateId) {
@@ -95,20 +107,34 @@ export default function Learn() {
     }
   }
 
-  const selectedTemplate =
-    templates.find(t => t.id === selectedTemplateId) || templates[0] || null
+  async function importPracticeFile(kind, event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const text = await file.text()
+
+    if (kind === 'html') {
+      setPracticeHtml(text)
+      setPracticeEditorTab('html')
+    } else {
+      setPracticeCss(text)
+      setPracticeEditorTab('css')
+    }
+  }
+
+  const selectedTemplate = templates.find(t => t.id === selectedTemplateId) || templates[0] || null
+  const selectedTemplateHtml = selectedTemplate?.html_content || selectedTemplate?.content || ''
+  const selectedTemplateCss = selectedTemplate?.css_content || ''
 
   return (
     <div className="game-bg">
       <div className="content-layer" style={{ minHeight: '100vh' }}>
-        {/* Header */}
         <div className="glass-panel" style={{ margin: '1rem', padding: '1.2rem 1.5rem' }}>
           <h1 style={{ margin: 0, color: '#f8fafc', fontSize: '24px' }}>Day 1 — Learn</h1>
           <p style={{ margin: 0, color: '#94a3b8', fontSize: '14px' }}>Follow along with the teacher</p>
         </div>
 
         <div style={{ padding: '1rem 2rem 2rem', maxWidth: '1280px', margin: '0 auto' }}>
-          {/* Section nav */}
           <div
             className="glass-panel"
             style={{
@@ -138,7 +164,6 @@ export default function Learn() {
             ))}
           </div>
 
-          {/* Teacher demo */}
           {activeTab === 'demo' && (
             <div className="glass-panel" style={{ borderRadius: '14px', padding: '1.5rem', marginBottom: '1.2rem' }}>
               <div style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
@@ -159,46 +184,68 @@ export default function Learn() {
                     </span>
                   )}
                 </h2>
+
                 <button
-                  onClick={() => copyText('demo', demoCode)}
+                  onClick={() =>
+                    copyText(
+                      demoCodeTab === 'html' ? 'demo-html' : 'demo-css',
+                      demoCodeTab === 'html' ? demoHtml : demoCss
+                    )
+                  }
                   className="btn-muted"
-                  disabled={!demoCode}
+                  disabled={!(demoCodeTab === 'html' ? demoHtml : demoCss)}
                   style={{
                     fontSize: '12px',
                     padding: '6px 12px',
-                    opacity: demoCode ? 1 : 0.5,
-                    cursor: demoCode ? 'pointer' : 'not-allowed',
+                    opacity: (demoCodeTab === 'html' ? demoHtml : demoCss) ? 1 : 0.5,
                   }}
                 >
-                  {copiedKey === 'demo' ? 'Copied!' : 'Copy code'}
+                  {copiedKey === (demoCodeTab === 'html' ? 'demo-html' : 'demo-css')
+                    ? 'Copied!'
+                    : `Copy ${demoCodeTab.toUpperCase()}`}
                 </button>
               </div>
 
-              {demoPushed && demoCode ? (
-                <div style={{ display: 'flex', gap: '1rem', height: '300px' }}>
-                  <pre
-                    style={{
-                      flex: 1,
-                      background: '#0f172a',
-                      color: '#e2e8f0',
-                      padding: '1rem',
-                      borderRadius: '10px',
-                      border: '1px solid rgba(148,163,184,0.28)',
-                      overflow: 'auto',
-                      fontSize: '13px',
-                      margin: 0,
-                    }}
-                  >
-                    <code>{demoCode}</code>
-                  </pre>
+              {demoPushed && (demoHtml || demoCss) ? (
+                <div style={{ display: 'flex', gap: '1rem', height: '420px' }}>
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                    <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+                      <button
+                        onClick={() => setDemoCodeTab('html')}
+                        className={demoCodeTab === 'html' ? 'btn-gradient' : 'btn-muted'}
+                        style={{ fontSize: '12px', padding: '6px 12px' }}
+                      >
+                        HTML
+                      </button>
+                      <button
+                        onClick={() => setDemoCodeTab('css')}
+                        className={demoCodeTab === 'css' ? 'btn-gradient' : 'btn-muted'}
+                        style={{ fontSize: '12px', padding: '6px 12px' }}
+                      >
+                        CSS
+                      </button>
+                    </div>
+
+                    <pre
+                      style={{
+                        flex: 1,
+                        background: '#0f172a',
+                        color: '#e2e8f0',
+                        padding: '1rem',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(148,163,184,0.28)',
+                        overflow: 'auto',
+                        fontSize: '13px',
+                        margin: 0,
+                      }}
+                    >
+                      <code>{demoCodeTab === 'html' ? demoHtml : demoCss || '/* No CSS pushed yet */'}</code>
+                    </pre>
+                  </div>
+
                   <iframe
-                    srcDoc={demoCode}
-                    style={{
-                      flex: 1,
-                      border: '1px solid rgba(148,163,184,0.3)',
-                      borderRadius: '10px',
-                      background: '#f8fafc',
-                    }}
+                    srcDoc={buildPreviewDocument(demoHtml, demoCss)}
+                    style={{ flex: 1, border: '1px solid rgba(148,163,184,0.3)', borderRadius: '10px', background: '#f8fafc' }}
                     sandbox="allow-scripts allow-same-origin"
                     title="Demo preview"
                   />
@@ -211,49 +258,98 @@ export default function Learn() {
             </div>
           )}
 
-          {/* Practice playground */}
           {activeTab === 'practice' && (
             <div className="glass-panel" style={{ borderRadius: '14px', padding: '1.5rem', marginBottom: '1.2rem' }}>
               <div style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
                 <h2 style={{ margin: 0, fontSize: '18px', color: '#f8fafc' }}>🎮 Practice Playground</h2>
                 <button
-                  onClick={() => copyText('playground', practiceCode)}
+                  onClick={() =>
+                    copyText(
+                      practiceEditorTab === 'html' ? 'playground-html' : 'playground-css',
+                      practiceEditorTab === 'html' ? practiceHtml : practiceCss
+                    )
+                  }
                   className="btn-gradient"
                   style={{ fontSize: '12px', padding: '6px 12px' }}
                 >
-                  {copiedKey === 'playground' ? 'Copied!' : 'Copy code'}
+                  {copiedKey === (practiceEditorTab === 'html' ? 'playground-html' : 'playground-css')
+                    ? 'Copied!'
+                    : `Copy ${practiceEditorTab.toUpperCase()}`}
                 </button>
               </div>
 
               <div style={{ marginBottom: '12px' }}>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+                  <button type="button" onClick={() => htmlFileInputRef.current?.click()} className="btn-muted">
+                    Import HTML
+                  </button>
+                  <input
+                    ref={htmlFileInputRef}
+                    type="file"
+                    accept=".html,.htm,text/html"
+                    onChange={e => importPracticeFile('html', e)}
+                    style={{ display: 'none' }}
+                  />
+
+                  <button type="button" onClick={() => cssFileInputRef.current?.click()} className="btn-muted">
+                    Import CSS
+                  </button>
+                  <input
+                    ref={cssFileInputRef}
+                    type="file"
+                    accept=".css,text/css"
+                    onChange={e => importPracticeFile('css', e)}
+                    style={{ display: 'none' }}
+                  />
+                </div>
+
                 <HtmlImageUploadTool prefix="learn-practice" title="Uploaded images" />
               </div>
 
               <div style={{ display: 'flex', gap: '2rem', minHeight: '500px' }}>
-                <textarea
-                  value={practiceCode}
-                  onChange={e => setPracticeCode(e.target.value)}
-                  style={{
-                    flex: 1,
-                    background: '#0f172a',
-                    color: '#e2e8f0',
-                    border: '1px solid rgba(148,163,184,0.3)',
-                    borderRadius: '10px',
-                    padding: '1rem',
-                    fontSize: '13px',
-                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-                    resize: 'vertical',
-                    minHeight: '500px',
-                  }}
-                />
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                  <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+                    <button
+                      onClick={() => setPracticeEditorTab('html')}
+                      className={practiceEditorTab === 'html' ? 'btn-gradient' : 'btn-muted'}
+                      style={{ fontSize: '12px', padding: '6px 12px' }}
+                    >
+                      HTML
+                    </button>
+                    <button
+                      onClick={() => setPracticeEditorTab('css')}
+                      className={practiceEditorTab === 'css' ? 'btn-gradient' : 'btn-muted'}
+                      style={{ fontSize: '12px', padding: '6px 12px' }}
+                    >
+                      CSS
+                    </button>
+                  </div>
+
+                  <textarea
+                    value={practiceEditorTab === 'html' ? practiceHtml : practiceCss}
+                    onChange={e =>
+                      practiceEditorTab === 'html'
+                        ? setPracticeHtml(e.target.value)
+                        : setPracticeCss(e.target.value)
+                    }
+                    style={{
+                      flex: 1,
+                      background: '#0f172a',
+                      color: '#e2e8f0',
+                      border: '1px solid rgba(148,163,184,0.3)',
+                      borderRadius: '10px',
+                      padding: '1rem',
+                      fontSize: '13px',
+                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+                      resize: 'vertical',
+                      minHeight: '500px',
+                    }}
+                  />
+                </div>
+
                 <iframe
                   ref={practiceIframeRef}
-                  style={{
-                    flex: 1,
-                    border: '1px solid rgba(148,163,184,0.3)',
-                    borderRadius: '10px',
-                    background: '#f8fafc',
-                  }}
+                  style={{ flex: 1, border: '1px solid rgba(148,163,184,0.3)', borderRadius: '10px', background: '#f8fafc' }}
                   sandbox="allow-scripts allow-same-origin"
                   title="Practice preview"
                 />
@@ -261,7 +357,6 @@ export default function Learn() {
             </div>
           )}
 
-          {/* Templates */}
           {activeTab === 'templates' && (
             <div className="glass-panel" style={{ borderRadius: '14px', padding: '1.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
@@ -283,12 +378,7 @@ export default function Learn() {
                         key={t.id}
                         onClick={() => setSelectedTemplateId(t.id)}
                         className={selectedTemplate?.id === t.id ? 'btn-gradient' : 'btn-muted'}
-                        style={{
-                          textAlign: 'left',
-                          justifyContent: 'flex-start',
-                          padding: '10px 12px',
-                          fontSize: '13px',
-                        }}
+                        style={{ textAlign: 'left', justifyContent: 'flex-start', padding: '10px 12px', fontSize: '13px' }}
                       >
                         {t.filename}
                       </button>
@@ -298,27 +388,68 @@ export default function Learn() {
                   <div style={{ flex: 1 }}>
                     {selectedTemplate && (
                       <>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            marginBottom: '1rem',
+                            gap: '10px',
+                            flexWrap: 'wrap',
+                          }}
+                        >
                           <h3 style={{ margin: 0, fontSize: '16px', color: '#f8fafc' }}>
                             {selectedTemplate.filename}
                           </h3>
 
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                             <button
-                              onClick={() => copyText(`template-${selectedTemplate.id}`, selectedTemplate.content)}
+                              onClick={() => setTemplateCodeTab('html')}
+                              className={templateCodeTab === 'html' ? 'btn-gradient' : 'btn-muted'}
+                              style={{ fontSize: '12px', padding: '6px 12px' }}
+                            >
+                              HTML
+                            </button>
+                            <button
+                              onClick={() => setTemplateCodeTab('css')}
+                              className={templateCodeTab === 'css' ? 'btn-gradient' : 'btn-muted'}
+                              style={{ fontSize: '12px', padding: '6px 12px' }}
+                            >
+                              CSS
+                            </button>
+
+                            <button
+                              onClick={() =>
+                                copyText(
+                                  `template-${selectedTemplate.id}-${templateCodeTab}`,
+                                  templateCodeTab === 'html' ? selectedTemplateHtml : selectedTemplateCss
+                                )
+                              }
                               className="btn-muted"
                               style={{ fontSize: '12px', padding: '6px 12px' }}
                             >
-                              {copiedKey === `template-${selectedTemplate.id}` ? 'Copied!' : 'Copy'}
+                              {copiedKey === `template-${selectedTemplate.id}-${templateCodeTab}` ? 'Copied!' : 'Copy'}
                             </button>
-                            <a
-                              href={`data:text/html;charset=utf-8,${encodeURIComponent(selectedTemplate.content)}`}
-                              download={selectedTemplate.filename}
-                              className="btn-gradient"
-                              style={{ fontSize: '13px', padding: '6px 14px' }}
-                            >
-                              Download
-                            </a>
+
+                            {templateCodeTab === 'html' ? (
+                              <a
+                                href={`data:text/html;charset=utf-8,${encodeURIComponent(selectedTemplateHtml)}`}
+                                download={`${selectedTemplate.filename || 'template'}.html`}
+                                className="btn-gradient"
+                                style={{ fontSize: '13px', padding: '6px 14px' }}
+                              >
+                                Download HTML
+                              </a>
+                            ) : (
+                              <a
+                                href={`data:text/css;charset=utf-8,${encodeURIComponent(selectedTemplateCss)}`}
+                                download={`${selectedTemplate.filename || 'template'}.css`}
+                                className="btn-gradient"
+                                style={{ fontSize: '13px', padding: '6px 14px' }}
+                              >
+                                Download CSS
+                              </a>
+                            )}
                           </div>
                         </div>
 
@@ -337,7 +468,7 @@ export default function Learn() {
                             minHeight: '440px',
                           }}
                         >
-                          <code>{selectedTemplate.content}</code>
+                          <code>{templateCodeTab === 'html' ? selectedTemplateHtml : selectedTemplateCss || '/* No CSS for this template */'}</code>
                         </pre>
                       </>
                     )}

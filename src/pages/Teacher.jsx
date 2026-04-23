@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabase'
+import { downloadProjectZip } from '../utils/htmlCssProject'
 
 const PASSWORD = 'teach2025'
 
@@ -16,6 +17,10 @@ const TEAMS = [
   { id: 10, name: 'Team Static', color: '#0891b2', gradient: 'linear-gradient(130deg, #0891b2, #60a5fa)' },
 ]
 
+function getBaseName(filename = '') {
+  return filename.replace(/\.[^.]+$/, '').trim() || 'template'
+}
+
 export default function Teacher() {
   const [authed, setAuthed] = useState(false)
   const [input, setInput] = useState('')
@@ -23,6 +28,7 @@ export default function Teacher() {
   const [templates, setTemplates] = useState([])
   const [teamCode, setTeamCode] = useState({})
   const [users, setUsers] = useState([])
+  const [templateMessage, setTemplateMessage] = useState('')
 
   const [showCreateUserModal, setShowCreateUserModal] = useState(false)
   const [newUsername, setNewUsername] = useState('')
@@ -39,25 +45,23 @@ export default function Teacher() {
 
     const teamSub = supabase
       .channel('team_code')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'team_code' },
-        payload => {
-          if (!payload.new) return
-          setTeamCode(prev => ({ ...prev, [payload.new.id]: payload.new.code }))
-        }
-      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'team_code' }, payload => {
+        if (!payload.new) return
+        setTeamCode(prev => ({
+          ...prev,
+          [payload.new.id]: {
+            html: payload.new.html_code || payload.new.code || '',
+            css: payload.new.css_code || '',
+          },
+        }))
+      })
       .subscribe()
 
     const usersSub = supabase
       .channel('users')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'users' },
-        () => {
-          fetchUsers()
-        }
-      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, () => {
+        fetchUsers()
+      })
       .subscribe()
 
     return () => {
@@ -75,25 +79,89 @@ export default function Teacher() {
     const { data } = await supabase.from('team_code').select('*')
     const map = {}
     data?.forEach(t => {
-      map[t.id] = t.code
+      map[t.id] = {
+        html: t.html_code || t.code || '',
+        css: t.css_code || '',
+      }
     })
     setTeamCode(map)
   }
 
   async function fetchUsers() {
-    const { data } = await supabase
-      .from('users')
-      .select('*')
-      .order('id', { ascending: true })
-
+    const { data } = await supabase.from('users').select('*').order('id', { ascending: true })
     setUsers(data || [])
   }
 
-  async function handleUpload(e) {
-    const file = e.target.files[0]
+  async function handleUploadHtml(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
     if (!file) return
-    const content = await file.text()
-    await supabase.from('templates').insert({ filename: file.name, content, is_live: false })
+
+    const html = await file.text()
+    const filename = getBaseName(file.name)
+
+    const { data: existing } = await supabase
+      .from('templates')
+      .select('id')
+      .eq('filename', filename)
+      .order('created_at', { ascending: false })
+      .limit(1)
+
+    if (existing?.length) {
+      await supabase
+        .from('templates')
+        .update({
+          content: html,
+          html_content: html,
+        })
+        .eq('id', existing[0].id)
+    } else {
+      await supabase.from('templates').insert({
+        filename,
+        content: html,
+        html_content: html,
+        css_content: '',
+        is_live: false,
+      })
+    }
+
+    setTemplateMessage(`Uploaded HTML for ${filename}`)
+    fetchTemplates()
+  }
+
+  async function handleUploadCss(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+
+    const css = await file.text()
+    const filename = getBaseName(file.name)
+
+    const { data: existing } = await supabase
+      .from('templates')
+      .select('id, html_content, content')
+      .eq('filename', filename)
+      .order('created_at', { ascending: false })
+      .limit(1)
+
+    if (existing?.length) {
+      await supabase
+        .from('templates')
+        .update({
+          css_content: css,
+        })
+        .eq('id', existing[0].id)
+    } else {
+      await supabase.from('templates').insert({
+        filename,
+        content: '',
+        html_content: '',
+        css_content: css,
+        is_live: false,
+      })
+    }
+
+    setTemplateMessage(`Uploaded CSS for ${filename}`)
     fetchTemplates()
   }
 
@@ -146,19 +214,13 @@ export default function Teacher() {
   async function assignTeam(userId, teamId) {
     const parsedTeamId = teamId === '' ? null : Number(teamId)
 
-    const { error } = await supabase
-      .from('users')
-      .update({ team_id: parsedTeamId })
-      .eq('id', userId)
+    const { error } = await supabase.from('users').update({ team_id: parsedTeamId }).eq('id', userId)
 
     if (!error) fetchUsers()
   }
 
   async function updateRole(userId, role) {
-    const { error } = await supabase
-      .from('users')
-      .update({ role })
-      .eq('id', userId)
+    const { error } = await supabase.from('users').update({ role }).eq('id', userId)
 
     if (!error) fetchUsers()
   }
@@ -167,27 +229,24 @@ export default function Teacher() {
     const confirmed = window.confirm('Delete this user?')
     if (!confirmed) return
 
-    const { error } = await supabase
-      .from('users')
-      .delete()
-      .eq('id', userId)
+    const { error } = await supabase.from('users').delete().eq('id', userId)
 
     if (!error) fetchUsers()
   }
 
   async function downloadTeam(teamId) {
-    const code = teamCode[teamId] || ''
-    const blob = new Blob([code], { type: 'text/html' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `team-${teamId}.html`
-    a.click()
-    URL.revokeObjectURL(url)
+    const project = teamCode[teamId] || { html: '', css: '' }
+    await downloadProjectZip({
+      htmlCode: project.html,
+      cssCode: project.css,
+      filenameBase: `team-${teamId}`,
+    })
   }
 
   function downloadAll() {
-    TEAMS.forEach(t => downloadTeam(t.id))
+    TEAMS.forEach(team => {
+      downloadTeam(team.id)
+    })
   }
 
   function openMonitorPopup(teamId) {
@@ -204,13 +263,8 @@ export default function Teacher() {
         className="game-bg"
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
       >
-        <div
-          className="content-layer glass-panel"
-          style={{ padding: '2rem', borderRadius: '16px', width: '360px' }}
-        >
-          <h2 style={{ color: '#f8fafc', margin: '0 0 1rem', fontSize: '24px' }}>
-            Teacher Login
-          </h2>
+        <div className="content-layer glass-panel" style={{ padding: '2rem', borderRadius: '16px', width: '360px' }}>
+          <h2 style={{ color: '#f8fafc', margin: '0 0 1rem', fontSize: '24px' }}>Teacher Login</h2>
 
           <input
             type="password"
@@ -261,10 +315,7 @@ export default function Teacher() {
 
   return (
     <div className="game-bg">
-      <div
-        className="content-layer"
-        style={{ minHeight: '100vh', color: '#f1f5f9', padding: '2rem' }}
-      >
+      <div className="content-layer" style={{ minHeight: '100vh', color: '#f1f5f9', padding: '2rem' }}>
         <div
           className="glass-panel"
           style={{
@@ -276,12 +327,8 @@ export default function Teacher() {
           }}
         >
           <div>
-            <h1 style={{ margin: 0, fontSize: '24px', color: '#f8fafc' }}>
-              Teacher Control Panel
-            </h1>
-            <p style={{ margin: 0, color: '#94a3b8', fontSize: '14px' }}>
-              All changes broadcast live to students
-            </p>
+            <h1 style={{ margin: 0, fontSize: '24px', color: '#f8fafc' }}>Teacher Control Panel</h1>
+            <p style={{ margin: 0, color: '#94a3b8', fontSize: '14px' }}>All changes broadcast live to students</p>
           </div>
 
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
@@ -295,12 +342,7 @@ export default function Teacher() {
               Create User
             </button>
 
-            <a
-              href="/teacher/demo"
-              target="_blank"
-              className="btn-gradient"
-              rel="noreferrer"
-            >
+            <a href="/teacher/demo" target="_blank" className="btn-gradient" rel="noreferrer">
               Open Demo Editor
             </a>
 
@@ -310,10 +352,7 @@ export default function Teacher() {
           </div>
         </div>
 
-        <div
-          className="glass-panel"
-          style={{ borderRadius: '14px', padding: '1.5rem', marginBottom: '1.2rem' }}
-        >
+        <div className="glass-panel" style={{ borderRadius: '14px', padding: '1.5rem', marginBottom: '1.2rem' }}>
           <div
             style={{
               display: 'flex',
@@ -324,9 +363,7 @@ export default function Teacher() {
               flexWrap: 'wrap',
             }}
           >
-            <h2 style={{ margin: 0, fontSize: '18px', color: '#f8fafc' }}>
-              User Accounts
-            </h2>
+            <h2 style={{ margin: 0, fontSize: '18px', color: '#f8fafc' }}>User Accounts</h2>
 
             <span style={{ color: '#94a3b8', fontSize: '14px' }}>
               {users.length} user{users.length === 1 ? '' : 's'}
@@ -342,7 +379,8 @@ export default function Teacher() {
                   key={user.id}
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'minmax(140px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr) auto',
+                    gridTemplateColumns:
+                      'minmax(140px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr) auto',
                     gap: '10px',
                     alignItems: 'center',
                     padding: '12px',
@@ -352,9 +390,7 @@ export default function Teacher() {
                   }}
                 >
                   <div>
-                    <div style={{ color: '#f8fafc', fontWeight: 700 }}>
-                      @{user.username}
-                    </div>
+                    <div style={{ color: '#f8fafc', fontWeight: 700 }}>@{user.username}</div>
                   </div>
 
                   <div style={{ color: '#cbd5e1', fontSize: '14px' }}>
@@ -416,35 +452,40 @@ export default function Teacher() {
           )}
         </div>
 
-        <div
-          className="glass-panel"
-          style={{ borderRadius: '14px', padding: '1.5rem', marginBottom: '1.2rem' }}
-        >
+        <div className="glass-panel" style={{ borderRadius: '14px', padding: '1.5rem', marginBottom: '1.2rem' }}>
           <div
             style={{
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
               marginBottom: '1rem',
+              gap: '12px',
+              flexWrap: 'wrap',
             }}
           >
-            <h2 style={{ margin: 0, fontSize: '18px', color: '#f8fafc' }}>
-              Templates
-            </h2>
+            <h2 style={{ margin: 0, fontSize: '18px', color: '#f8fafc' }}>Templates</h2>
 
-            <label className="btn-gradient" style={{ cursor: 'pointer' }}>
-              Upload HTML
-              <input
-                type="file"
-                accept=".html"
-                onChange={handleUpload}
-                style={{ display: 'none' }}
-              />
-            </label>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <label className="btn-gradient" style={{ cursor: 'pointer' }}>
+                Upload HTML
+                <input type="file" accept=".html,.htm,text/html" onChange={handleUploadHtml} style={{ display: 'none' }} />
+              </label>
+
+              <label className="btn-muted" style={{ cursor: 'pointer' }}>
+                Upload CSS
+                <input type="file" accept=".css,text/css" onChange={handleUploadCss} style={{ display: 'none' }} />
+              </label>
+            </div>
           </div>
 
+          {templateMessage && (
+            <p style={{ color: '#4ade80', fontSize: '13px', marginTop: 0 }}>
+              {templateMessage}
+            </p>
+          )}
+
           {templates.length === 0 && (
-            <p style={{ color: '#64748b' }}>No templates yet. Upload an HTML file.</p>
+            <p style={{ color: '#64748b' }}>No templates yet. Upload an HTML file or a CSS file.</p>
           )}
 
           {templates.map(t => (
@@ -459,11 +500,41 @@ export default function Teacher() {
                 border: '1px solid rgba(148,163,184,0.2)',
                 borderRadius: '10px',
                 marginBottom: '8px',
+                gap: '12px',
+                flexWrap: 'wrap',
               }}
             >
-              <span style={{ fontSize: '14px' }}>{t.filename}</span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <span style={{ fontSize: '14px', color: '#f8fafc' }}>{t.filename}</span>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      padding: '3px 8px',
+                      borderRadius: '999px',
+                      background: (t.html_content || t.content) ? 'rgba(59,130,246,0.15)' : 'rgba(100,116,139,0.15)',
+                      color: (t.html_content || t.content) ? '#93c5fd' : '#94a3b8',
+                      border: '1px solid rgba(148,163,184,0.25)',
+                    }}
+                  >
+                    HTML
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      padding: '3px 8px',
+                      borderRadius: '999px',
+                      background: t.css_content ? 'rgba(168,85,247,0.15)' : 'rgba(100,116,139,0.15)',
+                      color: t.css_content ? '#d8b4fe' : '#94a3b8',
+                      border: '1px solid rgba(148,163,184,0.25)',
+                    }}
+                  >
+                    CSS
+                  </span>
+                </div>
+              </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                 <span
                   style={{
                     fontSize: '12px',
@@ -520,13 +591,8 @@ export default function Teacher() {
           ))}
         </div>
 
-        <div
-          className="glass-panel"
-          style={{ borderRadius: '14px', padding: '1.5rem', marginBottom: '1.2rem' }}
-        >
-          <h2 style={{ margin: '0 0 1rem', fontSize: '18px', color: '#f8fafc' }}>
-            Live Monitor
-          </h2>
+        <div className="glass-panel" style={{ borderRadius: '14px', padding: '1.5rem', marginBottom: '1.2rem' }}>
+          <h2 style={{ margin: '0 0 1rem', fontSize: '18px', color: '#f8fafc' }}>Live Monitor</h2>
 
           <div
             style={{
@@ -554,15 +620,7 @@ export default function Teacher() {
                     alignItems: 'center',
                   }}
                 >
-                  <span
-                    style={{
-                      color: 'white',
-                      fontWeight: '600',
-                      fontSize: '20px',
-                    }}
-                  >
-                    {team.name}
-                  </span>
+                  <span style={{ color: 'white', fontWeight: '600', fontSize: '20px' }}>{team.name}</span>
 
                   <button
                     onClick={() => openMonitorPopup(team.id)}
@@ -585,13 +643,8 @@ export default function Teacher() {
           </div>
         </div>
 
-        <div
-          className="glass-panel"
-          style={{ borderRadius: '14px', padding: '1.5rem' }}
-        >
-          <h2 style={{ margin: '0 0 1rem', fontSize: '18px', color: '#f8fafc' }}>
-            Downloads
-          </h2>
+        <div className="glass-panel" style={{ borderRadius: '14px', padding: '1.5rem' }}>
+          <h2 style={{ margin: '0 0 1rem', fontSize: '18px', color: '#f8fafc' }}>Downloads</h2>
 
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             {TEAMS.map(team => (
@@ -656,9 +709,7 @@ export default function Teacher() {
               }}
             >
               <div>
-                <h2 style={{ margin: 0, fontSize: '20px', color: '#f8fafc' }}>
-                  Create User
-                </h2>
+                <h2 style={{ margin: 0, fontSize: '20px', color: '#f8fafc' }}>Create User</h2>
                 <p style={{ margin: '6px 0 0', color: '#94a3b8', fontSize: '14px' }}>
                   Add a student or teacher account
                 </p>
