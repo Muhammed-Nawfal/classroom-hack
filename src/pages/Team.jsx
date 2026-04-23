@@ -467,7 +467,7 @@ export default function Team() {
                 </button>
               </div>
 
-              <button
+              {/* <button
                 onClick={() => {
                   setHtmlCode(STARTER_HTML)
                   setCssCode(STARTER_CSS)
@@ -477,7 +477,7 @@ export default function Team() {
                 style={{ textAlign: 'left', justifyContent: 'flex-start' }}
               >
                 ↓ Starter template
-              </button>
+              </button> */}
 
               <button
                 type="button"
