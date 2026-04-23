@@ -6,7 +6,7 @@ const pages = [
   { to: '/learn', title: 'Learn', icon: '📚' },
 ]
 
-const TEAMS = {
+const teams = {
   1: { name: 'Blue', color: '#2563eb', gradient: 'linear-gradient(120deg, #2563eb, #06b6d4)' },
   2: { name: 'Green', color: '#16a34a', gradient: 'linear-gradient(120deg, #16a34a, #06b6d4)' },
   3: { name: 'Amber', color: '#d97706', gradient: 'linear-gradient(120deg, #f59e0b, #fb7185)' },

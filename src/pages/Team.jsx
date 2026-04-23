@@ -18,7 +18,6 @@ const TEAMS = {
   9: { name: 'Violet', color: '#9333ea', gradient: 'linear-gradient(120deg, #9333ea, #06b6d4)' },
   10: { name: 'Sky', color: '#0891b2', gradient: 'linear-gradient(120deg, #0891b2, #60a5fa)' },
 }
-
 const STARTER_HTML = `<!DOCTYPE html>
 <html>
 <head>
