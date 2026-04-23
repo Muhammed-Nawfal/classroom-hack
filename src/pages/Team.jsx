@@ -54,7 +54,7 @@ export default function Team() {
   const location = useLocation()
   const { user } = useAuth()
   const teamId = parseInt(id)
-  const team = TEAMS[teamId]
+  const team = TEAMS.find(t => t.id === teamId)
   const previewOnly = new URLSearchParams(location.search).get('view') === 'preview'
   const [htmlCode, setHtmlCode] = useState(STARTER_HTML)
   const [cssCode, setCssCode] = useState(STARTER_CSS)

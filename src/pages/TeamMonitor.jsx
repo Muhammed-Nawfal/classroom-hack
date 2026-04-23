@@ -20,7 +20,7 @@ export default function TeamMonitor() {
   const { id } = useParams()
   const location = useLocation()
   const teamId = Number(id)
-  const team = TEAMS[teamId]
+  const team = TEAMS.find(t => t.id === teamId)
   const isFullPreview = location.pathname.endsWith('/full')
 
   const [code, setCode] = useState('')
