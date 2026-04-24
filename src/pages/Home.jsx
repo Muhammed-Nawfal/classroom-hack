@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth'
 const pages = [
   { to: '/teacher', title: 'Teacher', icon: '🎛️' },
   { to: '/learn', title: 'Learn', icon: '📚' },
+  { to: '/submit', title: 'Submit ZIP', icon: '📦' },
 ]
 
 const teams = [

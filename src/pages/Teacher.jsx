@@ -346,6 +346,10 @@ export default function Teacher() {
               Open Demo Editor
             </a>
 
+            <a href="/teacher-submissions" target="_blank" className="btn-gradient" rel="noreferrer">
+  View ZIP Submissions
+</a>
+
             <button onClick={() => setAuthed(false)} className="btn-muted">
               Lock
             </button>

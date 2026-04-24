@@ -15,6 +15,8 @@ import TeacherDemo from './pages/TeacherDemo'
 import Learn from './pages/Learn'
 import Team from './pages/Team'
 import TeamMonitor from './pages/TeamMonitor'
+import Submit from './pages/Submit'
+import TeacherSubmissions from './pages/TeacherSubmissions'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -76,6 +78,25 @@ createRoot(document.getElementById('root')).render(
               </RequireAuth>
             }
           />
+          <Route
+  path="/submit"
+  element={
+    <RequireAuth>
+      <Submit />
+    </RequireAuth>
+  }
+/>
+
+<Route
+  path="/teacher-submissions"
+  element={
+    <RequireAuth>
+      <RequireTeacher>
+        <TeacherSubmissions />
+      </RequireTeacher>
+    </RequireAuth>
+  }
+/>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
