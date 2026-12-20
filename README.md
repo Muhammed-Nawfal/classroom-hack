@@ -32,9 +32,14 @@ real time. I built it for a Year 8 HTML & CSS workshop.
 
 ## Why I built it
 
-The school's IT team controlled how files reached students' laptops, so sharing even one example
-meant waiting on them. Students did have laptops, a browser and a school email login, so I made
-everything a web page. There is nothing to install and nothing to share through IT.
+The school's IT team manages how files and software reach students' laptops, which is the right
+way to do it for a school. But it means that getting a new example or tool in front of a whole
+class takes a request and some lead time, and that is hard to fit around a live lesson.
+
+Every student already had a laptop, a browser and a school email login, so I built the tool as a
+web page that works within that setup. There is nothing to install and no files to distribute to
+each laptop. The teacher shares an example by pushing it live, and students open it in the browser
+they already use.
 
 It also replaced my own slow loop of writing code in VS Code, saving it and reopening it in
 Chrome. Students type HTML and CSS and see the result next to it, and I teach from the same
