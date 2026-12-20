@@ -32,7 +32,7 @@ real time. I built it for a Year 8 HTML & CSS workshop.
 
 ## Why I built it
 
-o share files with the students, I would have had to depend on the school's IT team.
+To share files with the students, I would have had to depend on the school's IT team.
 Every student already had a laptop, a browser and a school email login, so I built the tool as a
 web page that works within that setup. There is nothing to install and no files to distribute to
 each laptop. The teacher shares an example by pushing it live, and students open it in the browser
