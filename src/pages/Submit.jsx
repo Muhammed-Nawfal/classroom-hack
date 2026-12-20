@@ -1,19 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../supabase'
 import { useAuth } from '../auth/useAuth'
-
-const TEAMS = [
-  { id: 1, name: 'Blue' },
-  { id: 2, name: 'Green' },
-  { id: 3, name: 'Amber' },
-  { id: 4, name: 'Coral' },
-  { id: 5, name: 'Purple' },
-  { id: 6, name: 'Red' },
-  { id: 7, name: 'Slate' },
-  { id: 8, name: 'Teal' },
-  { id: 9, name: 'Violet' },
-  { id: 10, name: 'Sky' },
-]
+import { TEAMS } from '../constants/teams'
 
 export default function Submit() {
   const { user } = useAuth()

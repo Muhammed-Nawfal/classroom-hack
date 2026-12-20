@@ -90,12 +90,6 @@ export default function Learn() {
     doc.close()
   }, [practiceHtml, practiceCss])
 
-  useEffect(() => {
-    if (templates.length > 0 && !selectedTemplateId) {
-      setSelectedTemplateId(templates[0].id)
-    }
-  }, [templates, selectedTemplateId])
-
   async function copyText(key, text) {
     if (!text) return
     try {

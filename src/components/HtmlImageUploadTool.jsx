@@ -6,7 +6,7 @@ function sanitizeFilename(name) {
     .replaceAll('\\', '_')
     .split('/')
     .pop()
-    .replace(/[^\w.\-]+/g, '_')
+    .replace(/[^\w.-]+/g, '_')
 }
 
 function makeId() {
@@ -76,7 +76,6 @@ export default function HtmlImageUploadTool({
 
     for (const file of files) {
       // sequential keeps UI/status simple and avoids rate spikes
-      // eslint-disable-next-line no-await-in-loop
       await uploadFile(file)
     }
   }

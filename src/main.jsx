@@ -79,24 +79,23 @@ createRoot(document.getElementById('root')).render(
             }
           />
           <Route
-  path="/submit"
-  element={
-    <RequireAuth>
-      <Submit />
-    </RequireAuth>
-  }
-/>
-
-<Route
-  path="/teacher-submissions"
-  element={
-    <RequireAuth>
-      <RequireTeacher>
-        <TeacherSubmissions />
-      </RequireTeacher>
-    </RequireAuth>
-  }
-/>
+            path="/submit"
+            element={
+              <RequireAuth>
+                <Submit />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/teacher-submissions"
+            element={
+              <RequireAuth>
+                <RequireTeacher>
+                  <TeacherSubmissions />
+                </RequireTeacher>
+              </RequireAuth>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

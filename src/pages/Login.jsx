@@ -98,7 +98,7 @@ export default function Login() {
               <input
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. nawfal"
+                placeholder="Username"
                 autoComplete="username"
                 style={{
                   width: '100%',

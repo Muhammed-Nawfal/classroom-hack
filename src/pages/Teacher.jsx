@@ -1,30 +1,13 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabase'
 import { downloadProjectZip } from '../utils/htmlCssProject'
-
-const PASSWORD = 'teach2025'
-
-const TEAMS = [
-  { id: 1, name: 'Blue', color: '#2563eb', gradient: 'linear-gradient(130deg, #2563eb, #06b6d4)' },
-  { id: 2, name: 'Green', color: '#16a34a', gradient: 'linear-gradient(130deg, #16a34a, #06b6d4)' },
-  { id: 3, name: 'Amber', color: '#d97706', gradient: 'linear-gradient(130deg, #f59e0b, #fb7185)' },
-  { id: 4, name: 'Coral', color: '#e11d48', gradient: 'linear-gradient(130deg, #e11d48, #8b5cf6)' },
-  { id: 5, name: 'Purple', color: '#7c3aed', gradient: 'linear-gradient(130deg, #7c3aed, #c084fc)' },
-  { id: 6, name: 'Red', color: '#dc2626', gradient: 'linear-gradient(130deg, #dc2626, #fb7185)' },
-  { id: 7, name: 'Slate', color: '#334155', gradient: 'linear-gradient(130deg, #334155, #64748b)' },
-  { id: 8, name: 'Teal', color: '#0f766e', gradient: 'linear-gradient(130deg, #0f766e, #14b8a6)' },
-  { id: 9, name: 'Violet', color: '#9333ea', gradient: 'linear-gradient(130deg, #9333ea, #06b6d4)' },
-  { id: 10, name: 'Sky', color: '#0891b2', gradient: 'linear-gradient(130deg, #0891b2, #60a5fa)' },
-]
+import { TEAMS } from '../constants/teams'
 
 function getBaseName(filename = '') {
   return filename.replace(/\.[^.]+$/, '').trim() || 'template'
 }
 
 export default function Teacher() {
-  const [authed, setAuthed] = useState(false)
-  const [input, setInput] = useState('')
-  const [error, setError] = useState('')
   const [templates, setTemplates] = useState([])
   const [teamCode, setTeamCode] = useState({})
   const [users, setUsers] = useState([])
@@ -37,8 +20,6 @@ export default function Teacher() {
   const [userMessage, setUserMessage] = useState('')
 
   useEffect(() => {
-    if (!authed) return
-
     fetchTemplates()
     fetchTeamCode()
     fetchUsers()
@@ -68,7 +49,7 @@ export default function Teacher() {
       supabase.removeChannel(teamSub)
       supabase.removeChannel(usersSub)
     }
-  }, [authed])
+  }, [])
 
   async function fetchTemplates() {
     const { data } = await supabase.from('templates').select('*').order('created_at')
@@ -257,62 +238,6 @@ export default function Teacher() {
     )
   }
 
-  if (!authed) {
-    return (
-      <div
-        className="game-bg"
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
-      >
-        <div className="content-layer glass-panel" style={{ padding: '2rem', borderRadius: '16px', width: '360px' }}>
-          <h2 style={{ color: '#f8fafc', margin: '0 0 1rem', fontSize: '24px' }}>Teacher Login</h2>
-
-          <input
-            type="password"
-            placeholder="Enter password"
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter') {
-                if (input === PASSWORD) {
-                  setAuthed(true)
-                  setError('')
-                } else {
-                  setError('Wrong password')
-                }
-              }
-            }}
-            style={{
-              width: '100%',
-              padding: '10px',
-              borderRadius: '10px',
-              border: '1px solid rgba(148,163,184,0.45)',
-              background: 'rgba(15,23,42,0.7)',
-              color: '#f8fafc',
-              marginBottom: '8px',
-            }}
-          />
-
-          {error && <p style={{ color: '#f87171', fontSize: '14px' }}>{error}</p>}
-
-          <button
-            onClick={() => {
-              if (input === PASSWORD) {
-                setAuthed(true)
-                setError('')
-              } else {
-                setError('Wrong password')
-              }
-            }}
-            className="btn-gradient"
-            style={{ width: '100%', marginTop: '6px' }}
-          >
-            Login
-          </button>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="game-bg">
       <div className="content-layer" style={{ minHeight: '100vh', color: '#f1f5f9', padding: '2rem' }}>
@@ -347,12 +272,9 @@ export default function Teacher() {
             </a>
 
             <a href="/teacher-submissions" target="_blank" className="btn-gradient" rel="noreferrer">
-  View ZIP Submissions
-</a>
+              View ZIP Submissions
+            </a>
 
-            <button onClick={() => setAuthed(false)} className="btn-muted">
-              Lock
-            </button>
           </div>
         </div>
 

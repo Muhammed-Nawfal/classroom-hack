@@ -1,16 +1,69 @@
-# React + Vite
+# Classroom Live Editor
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A browser-based HTML/CSS classroom tool: a live code editor with a side-by-side preview, shared
+team workspaces, and a teacher dashboard that pushes demos and starter files to every student in
+real time. I built it for a Year 8 HTML & CSS workshop.
 
-Currently, two official plugins are available:
+**Built with:** React 19 · Vite · React Router · Monaco editor · Supabase (Postgres, Realtime, Storage)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Home | Team workspace |
+| --- | --- |
+| ![Home page with the ten team cards](DOCS/home.png) | ![Team editor with live preview](DOCS/student-editor.png) |
 
-## React Compiler
+| Learn page | Teacher dashboard |
+| --- | --- |
+| ![Learn page with the template list](DOCS/learn.png) | ![Teacher control panel with accounts and templates](DOCS/teacher-panel.png) |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+![Live monitors and team downloads](DOCS/teacher-monitor-downloads.png)
 
-## Expanding the ESLint configuration
+## What the app does
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- **Team workspaces:** students log in and land in a team workspace (ten colour-coded teams)
+  with an HTML/CSS editor (the same Monaco editor VS Code uses) and a live preview that updates
+  as they type. Work autosaves.
+- **Learn page:** the teacher writes code in a demo editor and pushes it, and it appears on every
+  student's screen with copy buttons. Students also get a private practice playground and a library
+  of starter templates the teacher can switch on or off.
+- **Teacher dashboard:** create student and teacher accounts, assign students to teams, upload
+  templates, and pop out a live read-only monitor of any team's code and preview, for example to
+  project it on the board.
+- **Hand-in:** teams can download their project as a ZIP (`index.html` + `style.css`) and submit
+  it, and the teacher can download each team's latest submission, or everything at once.
+
+## Why I built it
+
+The school's IT team controlled how files reached students' laptops, so sharing even one example
+meant waiting on them. Students did have laptops, a browser and a school email login, so I made
+everything a web page. There is nothing to install and nothing to share through IT.
+
+It also replaced my own slow loop of writing code in VS Code, saving it and reopening it in
+Chrome. Students type HTML and CSS and see the result next to it, and I teach from the same
+live view they use.
+
+## Extra features that make it work in a real classroom
+
+- **Edit lock so teammates can't overwrite each other.** Ten teams share workspaces, so two
+  students typing into the same file would silently destroy each other's work. Starting to edit
+  takes a short lease on the team's row in Postgres, handled by one atomic SQL function so two
+  simultaneous clicks can't both win. The editor renews the lease every 15 seconds while it's
+  open. If a student closes the tab or loses Wi-Fi, the lease expires after 45 seconds and
+  someone else can take over. Everyone else sees "currently being edited by …" with a read-only
+  editor. The SQL is in [`supabase/team_code_lock.sql`](supabase/team_code_lock.sql).
+- **Real-time sync.** Supabase Realtime pushes changes to every open page, so teammates watch
+  edits arrive live, teacher demos appear instantly, and monitors update without refreshing.
+- **Roles and team access.** Teachers can open every page. A student can only open their own
+  team's workspace and gets an "access denied" page for the others.
+- **Image upload.** Students upload an image and copy its public URL to use in `<img src="...">`.
+- **Safe previews.** Code runs inside a sandboxed `iframe`, so a broken page can't break the
+  editor around it.
+
+## Student privacy
+
+All student data (accounts, code, uploads and submissions) has been removed from this project.
+The only account left is the teacher's, and the repository contains no personal information
+about students.
+
+## Contact
+
+This repository is a portfolio showcase and the app isn't currently deployed. If you'd like to
+see it running, message me on LinkedIn: [linkedin.com/in/muhammed-nawfal](https://www.linkedin.com/in/muhammed-nawfal/).
