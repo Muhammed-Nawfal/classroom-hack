@@ -32,10 +32,7 @@ real time. I built it for a Year 8 HTML & CSS workshop.
 
 ## Why I built it
 
-The school's IT team manages how files and software reach students' laptops, which is the right
-way to do it for a school. But it means that getting a new example or tool in front of a whole
-class takes a request and some lead time, and that is hard to fit around a live lesson.
-
+o share files with the students, I would have had to depend on the school's IT team.
 Every student already had a laptop, a browser and a school email login, so I built the tool as a
 web page that works within that setup. There is nothing to install and no files to distribute to
 each laptop. The teacher shares an example by pushing it live, and students open it in the browser
@@ -53,7 +50,7 @@ live view they use.
   simultaneous clicks can't both win. The editor renews the lease every 15 seconds while it's
   open. If a student closes the tab or loses Wi-Fi, the lease expires after 45 seconds and
   someone else can take over. Everyone else sees "currently being edited by …" with a read-only
-  editor. The SQL is in [`supabase/team_code_lock.sql`](supabase/team_code_lock.sql).
+  editor.
 - **Real-time sync.** Supabase Realtime pushes changes to every open page, so teammates watch
   edits arrive live, teacher demos appear instantly, and monitors update without refreshing.
 - **Roles and team access.** Teachers can open every page. A student can only open their own
